@@ -7,13 +7,8 @@ using static Controllers.AccessControl;
 
 public class MediasController : Controller
 {
-
     private void InitSessionVariables()
     {
-        // Session is a dictionary that hold keys values specific to a session
-        // Each user of this web application have their own Session
-        // A Session has a default time out of 20 minutes, after time out it is cleared
-
         if (Session["CurrentMediaId"] == null) Session["CurrentMediaId"] = 0;
         if (Session["CurrentMediaTitle"] == null) Session["CurrentMediaTitle"] = "";
         if (Session["Search"] == null) Session["Search"] = false;
@@ -47,13 +42,9 @@ public class MediasController : Controller
         try
         {
             InitSessionVariables();
-
             bool search = (bool)Session["Search"];
-
             if (search)
-            {
                 return PartialView();
-            }
             return null;
         }
         catch (System.Exception ex)
@@ -61,19 +52,14 @@ public class MediasController : Controller
             return Content("Erreur interne" + ex.Message, "text/html");
         }
     }
-    // This action produce a partial view of Medias
-    // It is meant to be called by an AJAX request (from client script)
+
     public ActionResult GetMedias(bool forceRefresh = false)
     {
         try
         {
             IEnumerable<Media> result = null;
-            // Must evaluate HasChanged before forceRefresh, this will fix an usefull refresh
             if (DB.Medias.HasChanged || forceRefresh)
             {
-                // forceRefresh is true when a related view is produce
-                // DB.Medias.HasChanged is true when a change has been applied on any Media
-
                 InitSessionVariables();
                 bool search = (bool)Session["Search"];
                 string searchString = (string)Session["SearchString"];
@@ -87,6 +73,7 @@ public class MediasController : Controller
                 }
                 else
                     result = DB.Medias.ToList();
+
                 if ((bool)Session["SortAscending"])
                 {
                     if ((bool)Session["SortByTitle"])
@@ -124,16 +111,19 @@ public class MediasController : Controller
         Session["Search"] = !(bool)Session["Search"];
         return RedirectToAction("List");
     }
+
     public ActionResult SortByTitle()
     {
         Session["SortByTitle"] = true;
         return RedirectToAction("List");
     }
+
     public ActionResult ToggleSort()
     {
         Session["SortAscending"] = !(bool)Session["SortAscending"];
         return RedirectToAction("List");
     }
+
     public ActionResult SortByDate()
     {
         Session["SortByTitle"] = false;
@@ -151,6 +141,7 @@ public class MediasController : Controller
         Session["SelectedCategory"] = value;
         return RedirectToAction("List");
     }
+
     public ActionResult About()
     {
         return View();
@@ -168,6 +159,7 @@ public class MediasController : Controller
         }
         return RedirectToAction("List");
     }
+
     [UserAccess(Models.Access.Write)]
     public ActionResult Create()
     {
@@ -175,31 +167,32 @@ public class MediasController : Controller
     }
 
     [HttpPost]
-    /* Install anti forgery token verification attribute.
-     * the goal is to prevent submission of data from a page 
-     * that has not been produced by this application*/
     [ValidateAntiForgeryToken()]
     [UserAccess(Models.Access.Write)]
     public ActionResult Create(Media Media)
     {
+        // B - Assigner l'usager connecté comme créateur
+        Media.OwnerId = Models.User.ConnectedUser.Id;
+
         DB.Medias.Add(Media);
         return RedirectToAction("List");
     }
+
     [UserAccess(Models.Access.Write)]
     public ActionResult Edit()
     {
-        // Note that id is not provided has a parameter.
-        // It use the Session["CurrentMediaId"] set within
-        // Details(int id) action
-        // This way we prevent from malicious requests that could
-        // modify or delete programatically the all the Medias
-
         int id = Session["CurrentMediaId"] != null ? (int)Session["CurrentMediaId"] : 0;
         if (id != 0)
         {
-            Media Media = DB.Medias.Get(id);
-            if (Media != null)
-                return View(Media);
+            Media media = DB.Medias.Get(id);
+            if (media == null) return RedirectToAction("List");
+
+            // B.7 - Vérifier que c'est le créateur ou un admin
+            var connectedUser = Models.User.ConnectedUser;
+            if (media.OwnerId != connectedUser.Id && !connectedUser.IsAdmin)
+                return RedirectToAction("List");
+
+            return View(media);
         }
         return RedirectToAction("List");
     }
@@ -209,42 +202,47 @@ public class MediasController : Controller
     [UserAccess(Models.Access.Write)]
     public ActionResult Edit(Media Media)
     {
-        // Has explained earlier, id of Media is stored server side an not provided in form data
-        // passed in the method in order to prever from malicious requests
-
         int id = Session["CurrentMediaId"] != null ? (int)Session["CurrentMediaId"] : 0;
-
-        // Make sure that the Media of id really exist
         Media storedMedia = DB.Medias.Get(id);
         if (storedMedia != null)
         {
-            Media.Id = id; // patch the Id
-            Media.PublishDate = storedMedia.PublishDate; // keep orignal PublishDate
+            // B.7 - Vérifier que c'est le créateur ou un admin
+            var connectedUser = Models.User.ConnectedUser;
+            if (storedMedia.OwnerId != connectedUser.Id && !connectedUser.IsAdmin)
+                return RedirectToAction("List");
+
+            Media.Id = id;
+            Media.PublishDate = storedMedia.PublishDate;
+            Media.OwnerId = storedMedia.OwnerId;
             DB.Medias.Update(Media);
         }
         return RedirectToAction("Details/" + id);
     }
+
     [UserAccess(Models.Access.Write)]
     public ActionResult Delete()
     {
         int id = Session["CurrentMediaId"] != null ? (int)Session["CurrentMediaId"] : 0;
         if (id != 0)
         {
-            DB.Medias.Delete(id);
+            Media media = DB.Medias.Get(id);
+            if (media != null)
+            {
+                // B.7 - Vérifier que c'est le créateur ou un admin
+                var connectedUser = Models.User.ConnectedUser;
+                if (media.OwnerId != connectedUser.Id && !connectedUser.IsAdmin)
+                    return RedirectToAction("List");
+
+                DB.Medias.Delete(id);
+            }
         }
         return RedirectToAction("List");
     }
 
-    // This action is meant to be called by an AJAX request
-    // Return true if there is a name conflict
-    // Look into validation.js for more details
-    // and also into Views/Medias/MediaForm.cshtml
     public JsonResult CheckConflict(string YoutubeId)
     {
         int id = Session["CurrentMediaId"] != null ? (int)Session["CurrentMediaId"] : 0;
-        // Response json value true if name is used in other Medias than the current Media
         return Json(DB.Medias.ToList().Where(c => c.YoutubeId == YoutubeId && c.Id != id).Any(),
-                    JsonRequestBehavior.AllowGet /* must have for CORS verification by client browser */);
+                    JsonRequestBehavior.AllowGet);
     }
-
 }

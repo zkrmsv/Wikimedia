@@ -1,7 +1,5 @@
-﻿@model Models.Media
-
-<form class="form" action="/Medias/@ViewBag.Action" method="POST">
-    @Html.AntiForgeryToken() <!-- Injection de jeton anti contrefaçon de formulaire -->
+﻿<form class="form" action="/Medias/@ViewBag.Action" method="POST">
+    @Html.AntiForgeryToken()
     <label for="Title">Titre</label>
     <input id="Title"
            name="Title"
@@ -10,7 +8,7 @@
            value="@Model.Title"
            required
            RequireMessage="Veuillez entrer un titre" />
-    <!-- Category -->
+
     <label for="Category" class="form-label">Catégorie</label>
     <input type="text"
            list="Categories"
@@ -20,14 +18,15 @@
            value="@Model.Category"
            required
            RequireMessage="Veuillez entrer une catégorie"
-           InvalidMessage="La catégorie comporte un caractère illégal" 
-           onfocusout="this.value = this.value.trim()"/>
+           InvalidMessage="La catégorie comporte un caractère illégal"
+           onfocusout="this.value = this.value.trim()" />
     <datalist id="Categories">
         @foreach (var category in DAL.DB.Medias.MediasCategories())
         {
             <option value="@category">@category</option>
         }
     </datalist>
+
     <label for="Description" class="form-label">Description </label>
     <textarea class="form-control"
               name="Description"
@@ -54,5 +53,17 @@
            RequireMessage="Veuillez entrer un id du media Youtube"
            CustomErrorMessage="Cet id est déjà utilisé" />
     <img id="previewThumbnail" class="mediaThumbnailBig" src="https://img.youtube.com/vi/@Model.YoutubeId/mqdefault.jpg" loading="lazy">
+
+    <div class="form-check form-switch" style="margin: 12px 0;">
+        <input class="form-check-input"
+               type="checkbox"
+               name="Shared"
+               id="Shared"
+               value="true"
+               @(Model.Shared ? "checked" : "") />
+        <label class="form-check-label" for="Shared">Partager cette vidéo</label>
+    </div>
+    <input type="hidden" name="Shared" value="false" />
+
     <input id="submit" type="submit" value="Enregistrer" class="btn btn-primary" style="display:none">
 </form>

@@ -1,32 +1,41 @@
 ﻿@model Models.Media
-@{ ViewBag.PageTitle = "Détails"; }
+@{
+    ViewBag.PageTitle = "Détails";
+    var owner = DAL.DB.Users.Get(Model.OwnerId);
+    var connectedUser = Models.User.ConnectedUser;
+    bool isOwner = connectedUser != null && Model.OwnerId == connectedUser.Id;
+}
 
 <div class="detailsPanel">
     <dl>
         <dd>
             @Model.Title
+            @if (isOwner && Model.Shared)
+            {
+                <span style="font-size:0.75em; color:gray; margin-left:8px;">[Partagé]</span>
+            }
         </dd>
         <dd>
             @Helper.YoutubePlayer(Model.YoutubeId)
         </dd>
+
+        @* B.8 - Avatar et nom du créateur *@
+        @if (owner != null)
+        {
+            <dd style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+                <img src="@owner.Avatar"
+                     style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid #ccc;" />
+                <span style="font-size:0.85em; color:gray;">@owner.Name</span>
+            </dd>
+        }
+
         <dd class="description">
             @Model.Description
         </dd>
-        <dt>
-            Catégorie
-        </dt>
+        <dt>Catégorie</dt>
+        <dd>@Model.Category</dd>
 
-        <dd>
-            @Model.Category
-        </dd>
-
-        <dt>
-            Date de publication
-        </dt>
-
-        <dd>
-            @Helper.When(Model.PublishDate)
-        </dd>
-
+        <dt>Date de publication</dt>
+        <dd>@Helper.When(Model.PublishDate)</dd>
     </dl>
 </div>

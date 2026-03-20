@@ -1,24 +1,56 @@
 ﻿@model IEnumerable<Models.Media>
+@using Models
+@using DAL
 
-@if (Model.Count() != 0)
+@{
+    var connectedUser = Models.User.ConnectedUser;
+    int connectedUserId = connectedUser != null ? connectedUser.Id : 0;
+    var filtered = Model.Where(m => m.Shared || m.OwnerId == connectedUserId).ToList();
+}
+
+@if (filtered.Count != 0)
 {
-    foreach (var media in Model)
+    foreach (var media in filtered)
     {
+        var owner = DAL.DB.Users.Get(media.OwnerId);
+        bool isOwner = media.OwnerId == connectedUserId;
+
         <div class="mediaLayout">
             <a href="/Medias/Details/@media.Id" title="Voir les détails de @media.Title" style="text-decoration:none; width:100% !important">
-                <div class="mediaThumbnail" 
-                     style="background-image:url('https://img.youtube.com/vi/@media.YoutubeId/mqdefault.jpg');">
+                <div class="mediaThumbnail"
+                     style="background-image:url('https://img.youtube.com/vi/@media.YoutubeId/mqdefault.jpg'); position:relative;">
+
+                    @if (owner != null)
+                    {
+                        <img src="@owner.Avatar"
+                             title="@owner.Name"
+                             style="position:absolute; bottom:6px; right:6px; width:32px; height:32px; border-radius:50%; border:2px solid white; object-fit:cover;" />
+                    }
+
+                    @if (isOwner)
+                    {
+                        <span style="position:absolute; top:6px; right:6px; background:rgba(0,0,0,0.55); border-radius:4px; padding:2px 5px;">
+                            @if (media.Shared)
+                            {
+                                <i class="fa fa-share-alt" style="color:white; font-size:0.8em;" title="Partagé"></i>
+                            }
+                            else
+                            {
+                                <i class="fa fa-lock" style="color:white; font-size:0.8em;" title="Non partagé"></i>
+                            }
+                        </span>
+                    }
                 </div>
             </a>
 
-            <div class="ellipsis" style="margin-left: 4px; margin-right: 4px; font-size: 0.8em; font-weight: bold">
+            <div class="ellipsis" style="margin-left:4px; margin-right:4px; font-size:0.8em; font-weight:bold">
                 @media.Title
             </div>
-            <div style="margin-left: 4px; color: gray; font-size: 0.65em">@media.Category <br /> @Helper.When(media.PublishDate) </div>
+            <div style="margin-left:4px; color:gray; font-size:0.65em">@media.Category <br /> @Helper.When(media.PublishDate)</div>
         </div>
     }
 }
 else
 {
-    <h3>Aucun résulat</h3>
+    <h3>Aucun résultat</h3>
 }

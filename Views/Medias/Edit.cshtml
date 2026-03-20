@@ -1,16 +1,16 @@
 ﻿@model Models.Media
 @{
     ViewBag.Action = "Edit";
-    Html.RenderPartial("MediaForm");
     ViewBag.PageTitle = "Modification";
 }
 
-@section Scripts {  <!-- Cette section ne doit pas être placée dans une vue partielle -->
+@Html.Partial("MediaForm", Model)
+
+@section Scripts {
     <script>
         $(() => {
-
             initFormValidation();
-            addConflictValidation("/Medias/CheckConflict", 'YoutubeId' /* field unicity check */, 'submit' /* form submit button Id */);
+            addConflictValidation("/Medias/CheckConflict", 'YoutubeId', 'submit');
             $("#YoutubeId").on("change", function () {
                 let youtubeId = $("#YoutubeId").val().trim();
                 if (youtubeId.indexOf("=") > -1)
